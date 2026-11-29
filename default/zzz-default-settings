@@ -1,0 +1,94 @@
+#!/bin/bash
+
+# 时区设置
+uci set system.@system[0].timezone=CST-8
+uci set system.@system[0].zonename=Asia/Shanghai
+uci commit system
+
+# 日志级别设置
+uci set system.@system[0].conloglevel='1'
+uci set system.@system[0].cronloglevel='9'
+uci commit system
+
+# ZRAM 内存压缩
+mem_total=$(grep MemTotal /proc/meminfo | awk '{print $2}')
+zram_size=$(awk "BEGIN {print int($mem_total*0.25/1024)}")
+uci set system.@system[0].zram_size_mb="$zram_size"
+uci set system.@system[0].zram_comp_algo='lz4'
+uci commit system
+
+# APK 软件源镜像
+distfeeds=/etc/apk/repositories.d/distfeeds.list
+if [ $(grep -c SNAPSHOT "$distfeeds") -eq '0' ]; then
+  sed -i 's,downloads.openwrt.org,mirrors.cloud.tencent.com/openwrt,g' "$distfeeds"
+else
+  sed -i 's,downloads.openwrt.org,mirror.sjtu.edu.cn/openwrt,g' "$distfeeds"
+fi
+
+# 添加第三方软件源
+echo "https://opkg.cooluc.com/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb" >> "$distfeeds"
+
+# Nginx 配置
+uci set nginx.global.uci_enable='true'
+uci del nginx._lan
+uci del nginx._redirect2ssl
+uci add nginx server
+uci rename nginx.@server[0]='_lan'
+uci set nginx._lan.server_name='_lan'
+uci add_list nginx._lan.listen='80 default_server'
+uci add_list nginx._lan.listen='[::]:80 default_server'
+#uci add_list nginx._lan.include='restrict_locally'
+uci add_list nginx._lan.include='conf.d/*.locations'
+uci set nginx._lan.access_log='off; # logd openwrt'
+uci commit nginx
+service nginx restart
+
+# Docker 镜像加速
+if [ -f /etc/config/dockerd ] && [ $(grep -c daocloud.io /etc/config/dockerd) -eq '0' ]; then
+    uci add_list dockerd.globals.registry_mirrors="https://docker.m.daocloud.io"
+    uci commit dockerd
+fi
+
+# 防火墙配置
+[ $(grep -c shortcut_fe /etc/config/firewall) -eq '0' ] && uci set firewall.@defaults[0].flow_offloading='1'
+if [ "$(ip link show | grep -c '^.*: eth')" -le 1 ] || [ "$OPENWRT_BOARD" = "armsr/armv8" ]; then
+    uci set firewall.@zone[1].input='ACCEPT'
+fi
+uci set firewall.@defaults[0].input='ACCEPT'
+uci commit firewall
+
+# 网络诊断配置
+if [ $(uci -q get luci.diag.ping) = "openwrt.org" ]; then
+    uci set luci.diag.dns='www.qq.com'
+    uci set luci.diag.ping='www.qq.com'
+    uci set luci.diag.route='www.qq.com'
+    uci commit luci
+fi
+
+# 禁用 Coremark 定时任务
+sed -i '/coremark/d' /etc/crontabs/root
+crontab /etc/crontabs/root
+
+# 设置默认主题
+uci set luci.main.mediaurlbase='/luci-static/brutal'
+uci set brutal.global.mode='light'
+uci commit brutal
+uci commit luci
+
+# Nikki 分流配置
+uci set nikki.mixin.geoip_format='dat'
+uci set nikki.mixin.geodata_loader='standard'
+uci set nikki.mixin.geosite_url='https://testingcf.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geosite.dat'
+uci set nikki.mixin.geoip_dat_url='https://testingcf.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geoip.dat'
+uci set nikki.mixin.geox_auto_update='1'
+uci set nikki.mixin.geox_update_interval='24'
+uci set nikki.mixin.api_secret='1234567890'
+uci set nikki.@authentication[0].username='zerowrt'
+uci set nikki.@authentication[0].password='1234567890'
+uci set nikki.mixin.tun_device='zerowrt'
+uci commit nikki
+
+# 清理历史记录配置
+rm -rf /etc/profile.d/busybox-history-file.sh
+
+exit 0
