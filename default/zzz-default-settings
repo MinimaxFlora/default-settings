@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 
 # 时区设置
 uci set system.@system[0].timezone=CST-8
@@ -87,6 +87,11 @@ uci set nikki.@authentication[0].username='zerowrt'
 uci set nikki.@authentication[0].password='1234567890'
 uci set nikki.mixin.tun_device='zerowrt'
 uci commit nikki
+
+# OTA 更新索引（本固件自己的，必须在 zzz 里显式设置：
+# uci-defaults 按字母序执行，zzz 最后跑，不写就会留着别人的默认值）
+uci set ota.config.api_url='https://ota.tatalvpai.vip/ota.json'
+uci commit ota
 
 # 清理历史记录配置
 rm -rf /etc/profile.d/busybox-history-file.sh
