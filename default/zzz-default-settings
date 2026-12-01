@@ -25,6 +25,26 @@ else
   sed -i 's,downloads.openwrt.org,mirror.sjtu.edu.cn/openwrt,g' "$distfeeds"
 fi
 
+# 官方 OpenWrt 的 targets 源 + kmod 源
+#   构建时已经把内核 vermagic 对齐到官方 release（见 ZeroWrt 的 01-prepare_base-mainline.sh），
+#   所以官方编译的 kmod 可以直接装、也能正常加载。
+#   kmod 源目录名是 <内核版本>-<内核包release>-<vermagic>，由构建时写入 /etc/zerowrt-kmods.url。
+. /etc/openwrt_release 2>/dev/null
+rel="${DISTRIB_RELEASE#v}"
+tgt="${DISTRIB_TARGET}"
+if [ -n "$rel" ] && [ -n "$tgt" ]; then
+  base="https://mirror.sjtu.edu.cn/openwrt/releases/$rel/targets/$tgt"
+  for u in "$base/packages/packages.adb"; do
+    grep -qF "$u" "$distfeeds" 2>/dev/null || echo "$u" >> "$distfeeds"
+  done
+  if [ -f /etc/zerowrt-kmods.url ]; then
+    u=$(cat /etc/zerowrt-kmods.url)
+    if [ -n "$u" ]; then
+      grep -qF "$u" "$distfeeds" 2>/dev/null || echo "$u" >> "$distfeeds"
+    fi
+  fi
+fi
+
 # 添加第三方软件源
 echo "https://opkg.cooluc.com/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb" >> "$distfeeds"
 
