@@ -46,7 +46,7 @@ if [ -n "$rel" ] && [ -n "$tgt" ]; then
 fi
 
 # 添加第三方软件源
-echo "https://opkg.cooluc.com/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb" >> "$distfeeds"
+echo "https://opkg.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb" >> "$distfeeds"
 
 # Nginx 配置
 uci set nginx.global.uci_enable='true'
