@@ -37,7 +37,7 @@ kernel_pkg=$(sed -n 's/^kernel=//p' /etc/apk/world 2>/dev/null | head -n1)
 if [ "$(cat /etc/apk/arch 2>/dev/null)" = "x86_64" ] && [ -n "$kernel_pkg" ]; then
   # 自己的 kmods 源：/25.12/targets/x86/64/<内核版本~vermagic>/packages.adb
   sed -i '/targets/d' "$distfeeds"
-  kmod_url="https://kmod.tatalvpai.vip/25.12/targets/x86/64/${kernel_pkg}/packages.adb"
+  kmod_url="https://kmods.tatalvpai.vip/25.12/targets/x86/64/${kernel_pkg}/packages.adb"
   grep -qF "$kmod_url" "$distfeeds" || echo "$kmod_url" >> "$distfeeds"
   echo "kmods feed: $kmod_url"
 else
